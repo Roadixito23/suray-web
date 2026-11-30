@@ -530,7 +530,7 @@ class VivoTests(TestCase):
         self.client.force_login(self.staff)
         self.assertNotContains(self.client.get('/vivo/horarios/'), 'Horario especial')
         self.client.post('/edit/horarios/lv/', {f'horas_{self.ruta.id}': ['08:00'], 'especial': 'on'})
-        self.assertContains(self.client.get('/vivo/horarios/'), 'Horario especial')
+        self.assertContains(self.client.get('/vivo/horarios/'), 'HORARIO ESPECIAL')
 
     def test_feriado_del_panel_cambia_inicio(self):
         self.crear(23, 0)
@@ -814,3 +814,79 @@ class SeoTests(TestCase):
         manifest = self.client.get('/manifest.webmanifest').json()
         self.assertEqual(manifest['start_url'], '/')
         self.assertEqual(self.client.get('/favicon.ico').status_code, 301)
+
+
+class HorariosCartelTests(TestCase):
+    """/horarios con el diseño de las tarjetas de suray-horario-generator."""
+
+    def setUp(self):
+        from datetime import time
+
+        from django.core.cache import cache
+
+        from .models import Horario, Ruta
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.Horario, self.time = Horario, time
+        # Las rutas vienen de la migracion 0002_seed_rutas.
+        self.aysen, _ = Ruta.objects.get_or_create(origen='Puerto Aysén', destino='Coyhaique')
+        self.coy, _ = Ruta.objects.get_or_create(origen='Coyhaique', destino='Puerto Aysén')
+
+    def crear(self, ruta, hh, mm, tipo=None, especial=False):
+        return self.Horario.objects.create(
+            ruta=ruta, tipo_dia=tipo or self.Horario.TipoDia.LUNES_VIERNES,
+            hora_salida=self.time(hh, mm), es_horario_especial=especial)
+
+    def test_filas_emparejan_columnas_de_distinto_largo(self):
+        from .views import _contexto_horarios
+
+        # Aysén va a la izquierda aunque su ruta tenga un id mayor.
+        self.aysen.delete()
+        self.aysen = self.aysen.__class__.objects.create(origen='Puerto Aysén', destino='Coyhaique')
+
+        self.crear(self.aysen, 7, 30)
+        self.crear(self.aysen, 6, 50)
+        self.crear(self.aysen, 9, 0)
+        self.crear(self.coy, 8, 20)
+        ctx = _contexto_horarios()
+        self.assertEqual(ctx['origenes'], ['Aysén', 'Coyhaique'])
+        lv = ctx['tarjetas'][0]
+        self.assertEqual(lv['titulo'], 'LUNES A VIERNES')
+        self.assertEqual(lv['filas'], [('06:50', '08:20'), ('07:30', ''), ('09:00', '')])
+        self.assertEqual(ctx['tarjetas'][1]['filas'], [])
+
+    def test_filtro_tildes(self):
+        from .templatetags.horarios_tags import tildes
+
+        self.assertEqual(tildes('SÁBADO'), 'S<span class="hc-tilde">A</span>BADO')
+        self.assertEqual(tildes('Aysén'), 'Ays<span class="hc-tilde">e</span>n')
+        self.assertEqual(tildes('<b>Ñandú</b>'), '&lt;b&gt;Nand<span class="hc-tilde">u</span>&lt;/b&gt;')
+        self.assertEqual(tildes('Coyhaique'), 'Coyhaique')
+
+    def test_pagina_muestra_el_cartel(self):
+        self.crear(self.aysen, 6, 50)
+        self.crear(self.coy, 8, 20, tipo=self.Horario.TipoDia.SABADO, especial=True)
+        r = self.client.get('/horarios/')
+        self.assertContains(r, 'class="hc-marco hc--LV"')
+        self.assertContains(r, 'SALIDAS DESDE:', count=3)
+        self.assertContains(r, '<time>06:50</time>')
+        self.assertContains(r, 'HORARIO ESPECIAL', count=1)
+        self.assertContains(r, 'SIN SERVICIO POR FERIADO')
+        self.assertContains(r, 'role="tablist"')
+
+    def test_pestana_de_hoy_segun_el_dia(self):
+        from datetime import date
+        from unittest import mock
+
+        from .models import Feriado
+
+        with mock.patch('sitio.views.timezone.localdate', return_value=date(2026, 12, 5)):  # sabado
+            r = self.client.get('/horarios/')
+        self.assertContains(r, 'data-dia="SAB" data-hoy="SAB"')
+        self.assertContains(r, 'id="tab-SAB" data-dia="SAB" aria-controls="hc-SAB"\n      aria-selected="true"')
+
+        Feriado.objects.create(fecha=date(2026, 12, 8), nombre='Inmaculada Concepción')
+        with mock.patch('sitio.views.timezone.localdate', return_value=date(2026, 12, 8)):  # martes feriado
+            r = self.client.get('/horarios/')
+        self.assertContains(r, 'data-dia="DF" data-hoy="DF"')

@@ -1,26 +1,25 @@
-{% for tarjeta in tarjetas %}
-<section class="day-card
-  {% if tarjeta.valor == 'LV' %}day-card--weekday
-  {% elif tarjeta.valor == 'SAB' %}day-card--saturday
-  {% else %}day-card--sunday{% endif %}">
-  <h2>{{ tarjeta.etiqueta }}</h2>
-  {% if tarjeta.especial %}<p class="special-badge">Horario especial</p>{% endif %}
-
-  {% for ciudad in tarjeta.ciudades %}
-  <div class="city-block">
-    <h3>Salidas desde {{ ciudad.nombre }}</h3>
-    {% if ciudad.horas %}
-    <ul class="time-list">
-      {% for hora in ciudad.horas %}
-      <li><time>{{ hora }}</time></li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <p class="empty-state">
-      {% if tarjeta.valor == 'DF' %}Sin servicio por feriado.{% else %}Sin horarios.{% endif %}
-    </p>
-    {% endif %}
+{% load horarios_tags %}{% for tarjeta in tarjetas %}
+<section class="hc-marco hc--{{ tarjeta.valor }}" data-tipo="{{ tarjeta.valor }}" id="hc-{{ tarjeta.valor }}" aria-label="Horarios {{ tarjeta.titulo|lower }}">
+  <div class="hc">
+    <header class="hc-cabecera">
+      <h2 class="hc-titulo" data-titulo="{{ tarjeta.titulo }}">{{ tarjeta.titulo|tildes }}</h2>
+      <p class="hc-subtitulo">SALIDAS DESDE:</p>
+    </header>
+    {% if tarjeta.especial %}<p class="hc-especial">HORARIO ESPECIAL</p>{% endif %}
+    <div class="hc-origenes">
+      <span>{{ origenes.0|tildes }}</span>
+      <span>{{ origenes.1|tildes }}</span>
+    </div>
+    {% for izq, der in tarjeta.filas %}
+    <div class="hc-fila">
+      <div class="hc-hora">{% if izq %}<time>{{ izq }}</time>{% endif %}</div>
+      <div></div>
+      <div></div>
+      <div class="hc-hora">{% if der %}<time>{{ der }}</time>{% endif %}</div>
+    </div>
+    {% empty %}
+    <div class="hc-fila hc-fila--vacia">{% if tarjeta.valor == 'DF' %}SIN SERVICIO POR FERIADO{% else %}SIN HORARIOS{% endif %}</div>
+    {% endfor %}
   </div>
-  {% endfor %}
 </section>
 {% endfor %}

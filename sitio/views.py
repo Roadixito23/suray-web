@@ -1,4 +1,5 @@
 import json
+from itertools import zip_longest
 from datetime import timedelta
 
 from django.conf import settings
@@ -97,28 +98,44 @@ def _contexto_inicio():
     }
 
 
+# Titulos de los carteles impresos (suray-horario-generator), no las etiquetas de TipoDia.
+TITULOS_CARTEL = {
+    Horario.TipoDia.LUNES_VIERNES: "LUNES A VIERNES",
+    Horario.TipoDia.SABADO: "SÁBADO",
+    Horario.TipoDia.DOMINGO_FERIADO: "DOMINGO O FERIADOS",
+}
+
+
 def _contexto_horarios():
-    origenes = list(Ruta.objects.order_by("id").values_list("origen", flat=True).distinct())
+    # dict.fromkeys quita repetidos conservando el orden (.distinct() con order_by("id") no los quita).
+    origenes = list(dict.fromkeys(Ruta.objects.order_by("id").values_list("origen", flat=True)))
+    # El cartel tiene dos columnas fijas: Aysén a la izquierda y Coyhaique a la derecha.
+    origenes.sort(key=lambda o: "ays" not in o.lower())
+    columnas = (origenes + ["", ""])[:2]
+    etiquetas = [o.removeprefix("Puerto ") for o in columnas]
 
     tarjetas = []
-    for valor, etiqueta in Horario.TipoDia.choices:
-        qs = Horario.objects.filter(tipo_dia=valor).select_related("ruta").order_by("ruta__id", "hora_salida")
-        por_origen = {origen: [] for origen in origenes}
+    for valor, _etiqueta in Horario.TipoDia.choices:
+        qs = Horario.objects.filter(tipo_dia=valor).select_related("ruta").order_by("hora_salida")
+        izquierda, derecha = [], []
         especial = False
         for h in qs:
-            por_origen.setdefault(h.ruta.origen, []).append(h.hora_salida.strftime("%H:%M"))
+            if h.ruta.origen and h.ruta.origen == columnas[0]:
+                izquierda.append(h.hora_salida.strftime("%H:%M"))
+            elif h.ruta.origen and h.ruta.origen == columnas[1]:
+                derecha.append(h.hora_salida.strftime("%H:%M"))
             if h.es_horario_especial:
                 especial = True
 
-        ciudades = [{"nombre": origen, "horas": horas} for origen, horas in por_origen.items()]
+        filas = list(zip_longest(izquierda, derecha, fillvalue=""))
         tarjetas.append({
             "valor": valor,
-            "etiqueta": etiqueta,
-            "ciudades": ciudades,
+            "titulo": TITULOS_CARTEL[valor],
+            "filas": filas,
             "especial": especial,
         })
 
-    return {"tarjetas": tarjetas}
+    return {"tarjetas": tarjetas, "origenes": etiquetas}
 
 
 def inicio(request):
@@ -128,8 +145,12 @@ def inicio(request):
 
 def horarios(request):
     html, etag = vivo.construir("horarios")
+    hoy = timezone.localdate()
+    tipo_hoy = _tipo_dia_para(hoy, Feriado.objects.filter(fecha=hoy).exists())
     return render(request, "sitio/horarios.html", {
         "vivo_html": html, "vivo_etag": etag,
+        "tipo_hoy": tipo_hoy,
+        "tabs": list(zip(Horario.TipoDia.values, ("Lun–Vie", "Sábado", "Domingo"), ("", "", "y feriados"))),
         "meta_descripcion": "Horarios de salida de Buses Suray entre Puerto Aysén y Coyhaique: lunes a viernes, sábado, domingo y feriados.",
     })
 

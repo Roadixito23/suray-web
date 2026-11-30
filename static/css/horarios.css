@@ -1,3 +1,16 @@
+/* Horarios: replica de las tarjetas de suray-horario-generator (src/components/ScheduleCard.tsx).
+   El diseño original mide 538 px de ancho; todas las medidas se escriben como calc(var(--u) * N)
+   con N en px del original, asi la tarjeta escala completa cuando hay menos espacio.
+   Los colores son fijos (no cambian con el modo oscuro): la tarjeta es un "cartel". */
+
+@font-face {
+  font-family: 'Rainbow After Rains';
+  src: url('../fonts/rainbow-after-rains.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
 .page-header {
   display: flex;
   align-items: center;
@@ -6,53 +19,283 @@
   flex-wrap: wrap;
 }
 
-/* El color de la barra superior identifica el tipo de dia. */
-#schedulesCapture {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
-  padding-bottom: 2rem;
-}
-.day-card {
+/* Panel del sitio (mismo lenguaje que .page-header): fondo de superficie, borde fino y franja
+   naranja. Las tarjetas van adentro, asi no flotan sobre la foto de fondo. */
+.hc-tablero {
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
-  border-top: 10px solid var(--day-color);
-  padding: 1.25rem;
-}
-.day-card--weekday { --day-color: #05B287; }
-.day-card--saturday { --day-color: var(--accent); }
-.day-card--sunday { --day-color: #D62246; }
-.day-card h2 { font-size: 1.4rem; margin-bottom: .75rem; }
-
-.special-badge {
-  display: inline-block;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 700;
-  padding: .2rem .6rem;
-  margin: 0 0 1rem;
+  border-left: 10px solid var(--accent);
+  padding: 1.75rem 1.25rem 1.5rem;
+  margin-bottom: 2rem;
 }
 
-.city-block { margin-bottom: 1.5rem; }
-.city-block:last-child { margin-bottom: 0; }
-.city-block h3 {
-  font-size: 1rem;
-  padding-bottom: .4rem;
-  margin-bottom: .75rem;
-  border-bottom: 2px solid var(--border-color);
-}
-.time-list {
+#schedulesCapture {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-  gap: .5rem .75rem;
+  grid-template-columns: repeat(3, minmax(0, 538px));
+  justify-content: center;
+  align-items: start;
+  gap: 1.5rem;
 }
-.time-list time {
-  font-size: 1.5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.empty-state { margin: 0; color: var(--text-muted); font-weight: 700; }
 
-@media (max-width: 900px) {
-  #schedulesCapture { grid-template-columns: 1fr; }
+.hc-marco {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 538px;
 }
+/* Esquinas de 6 px y sombra suave, como los botones y avisos del sitio. */
+.hc {
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 25, 89, .18);
+}
+[data-theme="dark"] .hc { box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+
+/* Tarjeta del tipo de dia de hoy: contorno naranja y etiqueta "HOY" (solo en escritorio;
+   en celular lo indica la pestaña). */
+@media (min-width: 900px) {
+  #schedulesCapture[data-hoy="LV"] .hc--LV .hc,
+  #schedulesCapture[data-hoy="SAB"] .hc--SAB .hc,
+  #schedulesCapture[data-hoy="DF"] .hc--DF .hc {
+    outline: 4px solid var(--accent);
+    outline-offset: 4px;
+  }
+  #schedulesCapture[data-hoy="LV"] .hc--LV::before,
+  #schedulesCapture[data-hoy="SAB"] .hc--SAB::before,
+  #schedulesCapture[data-hoy="DF"] .hc--DF::before {
+    content: "Hoy";
+    position: absolute;
+    z-index: 1;
+    top: -1.3rem;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: .1rem .9rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 700;
+    font-size: .85rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+}
+
+.hc--LV  { --hc-cabecera: #10B2A2; --hc-sub: #A9D8D0; }
+.hc--SAB { --hc-cabecera: #F78F00; --hc-sub: #FFBF70; }
+.hc--DF  { --hc-cabecera: #E31B5F; --hc-sub: #FF7AA3; }
+.hc--LV  .hc-titulo { --hc-titulo: var(--hc-titulo-LV, 70); }
+.hc--SAB .hc-titulo { --hc-titulo: var(--hc-titulo-SAB, 70); }
+.hc--DF  .hc-titulo { --hc-titulo: var(--hc-titulo-DF, 70); }
+
+.hc {
+  --u: calc(100cqi / 538);
+  --linea: calc(var(--u) * 5) solid #000;
+  font-family: 'Rainbow After Rains', sans-serif;
+  font-weight: normal;
+  color: #000;
+  line-height: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Cabecera: titulo + "SALIDAS DESDE:" */
+.hc-cabecera {
+  height: calc(var(--u) * 167);
+  background: var(--hc-cabecera);
+  display: flex;
+  flex-direction: column;
+}
+.hc-titulo {
+  height: calc(var(--u) * 108);
+  padding: 0 calc(var(--u) * 8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Cada titulo crece hasta llenar el ancho de su tarjeta (max. 84), igual que FitTitle del
+     generador. horarios.html mide y guarda --hc-titulo-LV/SAB/DF en el contenedor. */
+  font-size: calc(var(--u) * var(--hc-titulo, 70));
+  font-family: inherit;
+  font-weight: normal;
+  line-height: 1;
+  white-space: nowrap;
+  color: #000;
+  text-shadow: none;
+}
+.hc-subtitulo {
+  flex: 1;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: calc(var(--u) * 6);
+  font-size: calc(var(--u) * 46);
+}
+
+.hc-especial {
+  margin: 0;
+  padding: calc(var(--u) * 10) 0;
+  background: var(--hc-sub);
+  border-bottom: var(--linea);
+  text-align: center;
+  font-size: calc(var(--u) * 34);
+}
+
+/* Aysen | Coyhaique */
+.hc-origenes {
+  height: calc(var(--u) * 71);
+  background: var(--hc-sub);
+  border-bottom: var(--linea);
+  display: grid;
+  grid-template-columns: calc(var(--u) * 200) 1fr;
+  align-items: center;
+  font-size: calc(var(--u) * 52);
+}
+.hc-origenes > span:first-child { text-align: center; }
+.hc-origenes > span:last-child { text-align: right; padding-right: calc(var(--u) * 5); }
+
+/* Filas: hora Aysen | vacio | vacio | hora Coyhaique */
+.hc-fila {
+  box-sizing: border-box;
+  height: calc(var(--u) * 76);
+  background: #E8E4F8;
+  border-bottom: var(--linea);
+  display: grid;
+  grid-template-columns: calc(var(--u) * 200) calc(var(--u) * 60) calc(var(--u) * 60) 1fr;
+}
+.hc-fila > div:not(:last-child) { border-right: var(--linea); }
+.hc-hora {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u) * 56);
+}
+.hc-fila--vacia {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--u) * 38);
+}
+
+/* La fuente no trae tildes: apostrofo flotando sobre la vocal (ver templatetags/horarios_tags.py). */
+.hc-tilde { position: relative; display: inline-block; }
+.hc-tilde::after {
+  content: "'";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -0.1em);
+  font-size: .85em;
+  line-height: 1;
+}
+
+/* Pestañas por dia: solo en pantallas angostas. Mismo estilo que las pestañas del panel de
+   edicion; la activa toma el color de su tarjeta. */
+.hc-tabs { display: none; }
+
+@media (max-width: 899px) {
+  .hc-tablero { padding: 1rem; }
+  #schedulesCapture { grid-template-columns: minmax(0, 538px); }
+  #schedulesCapture .hc-marco { display: none; }
+  #schedulesCapture[data-dia="LV"] .hc--LV,
+  #schedulesCapture[data-dia="SAB"] .hc--SAB,
+  #schedulesCapture[data-dia="DF"] .hc--DF { display: block; }
+
+  .hc-tabs {
+    display: flex;
+    gap: .5rem;
+    max-width: 538px;
+    margin: 0 auto 1rem;
+  }
+  .hc-tabs button {
+    flex: 1;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .15rem;
+    min-height: 3rem;
+    padding: .35rem .4rem;
+    border: 2px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-surface);
+    color: var(--text-heading);
+    font: inherit;
+    font-weight: 700;
+    font-size: .9rem;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+  }
+  .hc-tabs button[data-dia="LV"]  { --hc-tab: #10B2A2; }
+  .hc-tabs button[data-dia="SAB"] { --hc-tab: #F78F00; }
+  .hc-tabs button[data-dia="DF"]  { --hc-tab: #E31B5F; }
+  .hc-tabs button[aria-selected="true"] {
+    background: var(--hc-tab);
+    border-color: var(--hc-tab);
+    color: #000;
+  }
+  .hc-tabs__detalle { font-size: .75rem; font-weight: 400; }
+  .hc-tabs__hoy {
+    padding: 0 .45rem;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: .7rem;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .hc-tabs button[aria-selected="true"] .hc-tabs__hoy { background: #000; color: #fff; }
+  .hc-tabs button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+}
+
+/* Tablero para "Descargar como imagen" (ver horarios.html): copias de las tres tarjetas en fila,
+   a su tamaño original y sin los adornos de la web (esquinas, sombra, marca de HOY). Se arma
+   fuera de la pantalla y se quita al terminar. */
+.hc-exportando {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  width: 1688px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 37px;
+  background: #fff;
+}
+.hc-exportando .hc-marco {
+  display: block;
+  flex: none;
+  width: 538px;
+  max-width: none;
+}
+.hc-exportando .hc {
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+}
+
+/* QR de www.suray.cl con su pie, abajo a la derecha de la imagen descargada. horarios.html lo
+   ubica (colocarQr). Caja de 184 px como QrBox del generador (margen blanco de 10 px), con el
+   borde negro de 5 px de las tarjetas porque aqui va sobre fondo blanco. */
+.hc-exportando .hc-qr {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: 'Rainbow After Rains', sans-serif;
+  color: #000;
+  line-height: 1;
+  text-align: center;
+}
+.hc-qr__caja {
+  box-sizing: border-box;
+  width: 184px;
+  height: 184px;
+  padding: 10px;
+  background: #fff;
+  border: 5px solid #000;
+}
+.hc-qr__caja svg { display: block; }
+.hc-qr__url { margin: 12px 0 0; font-size: 34px; }
+.hc-qr__fecha { margin: 6px 0 0; font-size: 22px; white-space: pre; }

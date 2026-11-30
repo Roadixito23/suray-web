@@ -23,13 +23,25 @@
 {% block content %}
 <main class="container">
   <div class="page-header">
-    <h1>Horarios</h1>
+    <div>
+      <h1>Horarios</h1>
+      <p>Salidas entre Puerto Aysén y Coyhaique. Se actualizan solos.</p>
+    </div>
     <button class="btn" id="downloadBtn" type="button">Descargar como imagen</button>
   </div>
 
-  <div id="schedulesCapture" data-live-url="{% url 'sitio:vivo' 'horarios' %}" data-live-etag="{{ vivo_etag }}" data-live-interval="15000" data-live-version="{{ site_version }}">
+  <section class="hc-tablero" aria-label="Horarios por tipo de día">
+  <div class="hc-tabs" role="tablist" aria-label="Tipo de día">
+    {% for valor, etiqueta, detalle in tabs %}
+    <button type="button" role="tab" id="tab-{{ valor }}" data-dia="{{ valor }}" aria-controls="hc-{{ valor }}"
+      aria-selected="{% if valor == tipo_hoy %}true{% else %}false{% endif %}"{% if valor != tipo_hoy %} tabindex="-1"{% endif %}>{{ etiqueta }}{% if detalle %} <span class="hc-tabs__detalle">{{ detalle }}</span>{% endif %}{% if valor == tipo_hoy %} <span class="hc-tabs__hoy">Hoy</span>{% endif %}</button>
+    {% endfor %}
+  </div>
+
+  <div id="schedulesCapture" data-dia="{{ tipo_hoy }}" data-hoy="{{ tipo_hoy }}" data-live-url="{% url 'sitio:vivo' 'horarios' %}" data-live-etag="{{ vivo_etag }}" data-live-interval="15000" data-live-version="{{ site_version }}">
 {{ vivo_html|safe }}
   </div>
+  </section>
   <p class="live-status" data-live-status hidden></p>
   <p class="visually-hidden" role="status" aria-live="polite" data-live-announce></p>
 </main>
@@ -38,33 +50,192 @@
 {% block extra_js %}
 <script src="{% static 'js/tiempo-real.js' %}?v={{ site_version }}"></script>
 <script>
-  // html2canvas pesa ~200 KB: solo se descarga cuando alguien pide la imagen.
+  (function () {
+    var caja = document.getElementById('schedulesCapture');
+
+    // Pestañas por dia (solo visibles en pantallas angostas). La seleccion vive en data-dia
+    // del contenedor, asi sobrevive cuando tiempo-real.js reemplaza las tarjetas.
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('.hc-tabs [role="tab"]'));
+    function elegir(tab, enfocar) {
+      tabs.forEach(function (t) {
+        var activa = t === tab;
+        t.setAttribute('aria-selected', activa ? 'true' : 'false');
+        t.tabIndex = activa ? 0 : -1;
+      });
+      caja.setAttribute('data-dia', tab.getAttribute('data-dia'));
+      if (enfocar) tab.focus();
+    }
+    tabs.forEach(function (tab, i) {
+      tab.addEventListener('click', function () { elegir(tab, false); });
+      tab.addEventListener('keydown', function (e) {
+        var destino = null;
+        if (e.key === 'ArrowRight') destino = tabs[(i + 1) % tabs.length];
+        else if (e.key === 'ArrowLeft') destino = tabs[(i - 1 + tabs.length) % tabs.length];
+        else if (e.key === 'Home') destino = tabs[0];
+        else if (e.key === 'End') destino = tabs[tabs.length - 1];
+        if (destino) { e.preventDefault(); elegir(destino, true); }
+      });
+    });
+
+    // Tamaño de cada titulo (FitTitle del generador): el mayor que deja caber el titulo en una
+    // linea del ancho de la tarjeta, sin pasar de 84. Se guarda por tipo de dia en
+    // --hc-titulo-LV/SAB/DF, en unidades del diseño de 538 px, sobre el contenedor
+    // (sobrevive al reemplazo de las tarjetas).
+    var ANCHO = 538, MARGEN = 8, MAXIMO = 84, FUENTE = '"Rainbow After Rains", sans-serif';
+    function ajustarTitulos() {
+      var ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return;
+      ctx.font = MAXIMO + 'px ' + FUENTE;
+      caja.querySelectorAll('.hc-marco').forEach(function (tarjeta) {
+        var h = tarjeta.querySelector('.hc-titulo');
+        if (!h) return;
+        var texto = (h.getAttribute('data-titulo') || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        var w = ctx.measureText(texto).width;
+        var tam = w > 0 ? Math.min(MAXIMO, (ANCHO - MARGEN * 2) / w * MAXIMO) : MAXIMO;
+        caja.style.setProperty('--hc-titulo-' + tarjeta.getAttribute('data-tipo'), Math.floor(tam));
+      });
+    }
+    if (document.fonts && document.fonts.load) {
+      document.fonts.load(MAXIMO + 'px ' + FUENTE).then(ajustarTitulos, ajustarTitulos);
+    } else {
+      ajustarTitulos();
+    }
+  })();
+
+  // "Descargar como imagen": siempre los tres dias en fila, como ScheduleBoard del generador
+  // (3 tarjetas de 538 px separadas por 37 px), sin importar el ancho de la pantalla, la pestaña
+  // elegida ni la marca de "HOY". Se arma un tablero aparte, fuera de la pantalla, con copias de
+  // las tarjetas; la pagina visible no se toca.
+  // Se usa html-to-image (la misma libreria y version del generador): lo dibuja el propio
+  // navegador, asi que la fuente y las posiciones salen exactas. Pesa ~20 KB y solo se descarga
+  // cuando alguien pide la imagen.
   var downloadBtn = document.getElementById('downloadBtn');
-  function loadHtml2canvas(cb) {
-    if (window.html2canvas) { cb(); return; }
-    var s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
-    s.onload = cb;
-    s.onerror = function () { downloadBtn.textContent = 'No se pudo descargar. Intenta de nuevo'; downloadBtn.disabled = false; document.getElementById('schedulesCapture').removeAttribute('data-live-busy'); };
-    document.head.appendChild(s);
+  var LIBRERIAS = [
+    ['htmlToImage', 'https://cdnjs.cloudflare.com/ajax/libs/html-to-image/1.11.13/html-to-image.min.js'],
+    ['qrcode', 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js']
+  ];
+  function cargarScript(global, src) {
+    return new Promise(function (resolve, reject) {
+      if (window[global]) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  function cargarLibreria() {
+    return Promise.all(LIBRERIAS.map(function (l) { return cargarScript(l[0], l[1]); }));
+  }
+
+  // QR de www.suray.cl con su pie (direccion + fecha y hora de la imagen), abajo a la derecha.
+  var QR_URL = 'https://www.suray.cl';
+  var TARJETA = 538, SEPARACION = 37, MARGEN_QR = 20;
+  function qrSvg(texto) {
+    var qr = window.qrcode(0, 'M');
+    qr.addData(texto);
+    qr.make();
+    var n = qr.getModuleCount(), d = '';
+    for (var f = 0; f < n; f++) {
+      for (var c = 0; c < n; c++) {
+        if (qr.isDark(f, c)) d += 'M' + c + ' ' + f + 'h1v1h-1z';
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n +
+      '" shape-rendering="crispEdges" width="100%" height="100%"><path fill="#000" d="' + d + '"/></svg>';
+  }
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  function crearBloqueQr(fecha) {
+    var bloque = document.createElement('div');
+    bloque.className = 'hc-qr';
+    var caja = document.createElement('div');
+    caja.className = 'hc-qr__caja';
+    caja.innerHTML = qrSvg(QR_URL);
+    var url = document.createElement('p');
+    url.className = 'hc-qr__url';
+    url.textContent = 'www.suray.cl';
+    var cuando = document.createElement('p');
+    cuando.className = 'hc-qr__fecha';
+    cuando.textContent = dos(fecha.getDate()) + '-' + dos(fecha.getMonth() + 1) + '-' + fecha.getFullYear() +
+      '  ' + dos(fecha.getHours()) + ':' + dos(fecha.getMinutes());
+    bloque.appendChild(caja);
+    bloque.appendChild(url);
+    bloque.appendChild(cuando);
+    return bloque;
+  }
+  // Centra el bloque en el espacio libre bajo la tercera tarjeta (domingo). Si ese espacio no
+  // alcanza, agrega una franja al final y lo centra bajo la tercera columna.
+  function colocarQr(tablero, bloque) {
+    tablero.appendChild(bloque);
+    var tarjetas = tablero.querySelectorAll('.hc-marco');
+    var alto = 0;
+    tarjetas.forEach(function (t) { alto = Math.max(alto, t.offsetHeight); });
+    var ultima = tarjetas[tarjetas.length - 1];
+    var bajoUltima = ultima ? ultima.offsetHeight : 0;
+    var libre = alto - bajoUltima;
+    var necesario = bloque.offsetHeight + MARGEN_QR * 2;
+    var top;
+    if (libre >= necesario) {
+      top = bajoUltima + (libre - bloque.offsetHeight) / 2;
+    } else {
+      top = alto + MARGEN_QR;
+      alto += necesario;
+    }
+    tablero.style.height = alto + 'px';
+    bloque.style.top = Math.round(top) + 'px';
+    bloque.style.left = Math.round(2 * (TARJETA + SEPARACION) + (TARJETA - bloque.offsetWidth) / 2) + 'px';
+  }
+  function armarTablero() {
+    var caja = document.getElementById('schedulesCapture');
+    var tablero = document.createElement('div');
+    tablero.className = 'hc-exportando';
+    tablero.setAttribute('aria-hidden', 'true');
+    // Trae los tamaños de titulo medidos (--hc-titulo-LV/SAB/DF).
+    tablero.setAttribute('style', caja.getAttribute('style') || '');
+    caja.querySelectorAll('.hc-marco').forEach(function (tarjeta) {
+      var copia = tarjeta.cloneNode(true);
+      copia.removeAttribute('id');
+      tablero.appendChild(copia);
+    });
+    document.body.appendChild(tablero);
+    return tablero;
+  }
+  function terminarDescarga(texto) {
+    downloadBtn.textContent = texto;
+    downloadBtn.disabled = false;
+    document.getElementById('schedulesCapture').removeAttribute('data-live-busy');
   }
   downloadBtn.addEventListener('click', function () {
     downloadBtn.disabled = true;
     document.getElementById('schedulesCapture').setAttribute('data-live-busy', '');
     downloadBtn.textContent = 'Preparando imagen...';
-    loadHtml2canvas(function () {
-      html2canvas(document.getElementById('schedulesCapture')).then(function (canvas) {
-        var now = new Date();
-        var fecha = now.toISOString().slice(0, 10);
-        var hora = now.toTimeString().slice(0, 5).replace(':', '');
-        var link = document.createElement('a');
-        link.download = 'horarios_suray_' + fecha + '_' + hora + '.png';
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-        downloadBtn.textContent = 'Descargar como imagen';
-        downloadBtn.disabled = false;
-        document.getElementById('schedulesCapture').removeAttribute('data-live-busy');
+    var tablero = null;
+    var ahora = new Date();
+    cargarLibreria().then(function () {
+      tablero = armarTablero();
+      return document.fonts.ready;
+    }).then(function () {
+      colocarQr(tablero, crearBloqueQr(ahora));
+      return window.htmlToImage.toPng(tablero, {
+        pixelRatio: 2,
+        cacheBust: true,
+        backgroundColor: '#ffffff',
+        // El tablero esta fuera de la pantalla; en la imagen va en el origen.
+        style: { position: 'static', left: '0', top: '0' }
       });
+    }).then(function (url) {
+      // Mismo momento que el pie del QR, en hora local (toISOString daria la fecha en UTC).
+      var fecha = ahora.getFullYear() + '-' + dos(ahora.getMonth() + 1) + '-' + dos(ahora.getDate());
+      var hora = dos(ahora.getHours()) + dos(ahora.getMinutes());
+      var link = document.createElement('a');
+      link.download = 'horarios_suray_' + fecha + '_' + hora + '.png';
+      link.href = url;
+      link.click();
+      terminarDescarga('Descargar como imagen');
+    }).catch(function () {
+      terminarDescarga('No se pudo descargar. Intenta de nuevo');
+    }).then(function () {
+      if (tablero) tablero.remove();
     });
   });
 </script>
