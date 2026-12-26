@@ -298,7 +298,7 @@ class EditAdministracionTests(TestCase):
         self.client.force_login(self.staff)
 
     def test_secciones_exigen_login(self):
-        for url in ('/edit/oficinas/', '/edit/feriados/', '/edit/avisos/', '/edit/cuenta/'):
+        for url in ('/edit/oficinas/', '/edit/dias/', '/edit/feriados/', '/edit/sin-recorrido/', '/edit/avisos/', '/edit/cuenta/'):
             self.assertEqual(self.client.get(url).status_code, 302, url)
         self.assertEqual(self.client.post(f'/edit/oficinas/{self.oficina.pk}/', {}).status_code, 302)
 
@@ -342,7 +342,7 @@ class EditAdministracionTests(TestCase):
     def test_feriados_agregar_duplicado_y_eliminar(self):
         self.entrar()
         r = self.client.post('/edit/feriados/', {'fecha': '2099-05-01', 'nombre': 'Día del Trabajo', 'sin_servicio': 'on'})
-        self.assertRedirects(r, '/edit/feriados/', fetch_redirect_response=False)
+        self.assertRedirects(r, '/edit/dias/', fetch_redirect_response=False)
         f = self.Feriado.objects.get(fecha='2099-05-01')
         self.assertTrue(f.sin_servicio)
         r = self.client.post('/edit/feriados/', {'fecha': '2099-05-01', 'nombre': 'Otro'})
@@ -452,8 +452,9 @@ class VivoTests(TestCase):
         cache.clear()
         self.addCleanup(cache.clear)
         self.Horario, self.Feriado, self.time = Horario, Feriado, time
-        from .models import Aviso
+        from .models import Aviso, SinRecorrido
         self.Aviso = Aviso
+        self.SinRecorrido = SinRecorrido
         self.ruta = Ruta.objects.create(origen='Coyhaique', destino='Puerto Aysén')
         self.staff = User.objects.create_user('staff', password='clave-segura-1', is_staff=True)
         patcher = mock.patch('sitio.views.clima_actual', return_value={})
@@ -543,6 +544,60 @@ class VivoTests(TestCase):
             despues = self.client.get('/vivo/inicio/')
         self.assertNotEqual(antes['ETag'], despues['ETag'])
         self.assertContains(despues, 'Hoy es feriado: Dia de prueba')
+
+    def test_sin_recorrido_sin_feriado_muestra_cartel_y_motivo(self):
+        self.crear(23, 0)
+        self.client.force_login(self.staff)
+        with mock.patch('django.utils.timezone.now', return_value=self.hora_local(2026, 10, 21, 10, 0)):
+            self.assertNotContains(self.client.get('/vivo/inicio/'), 'NO HAY RECORRIDOS HOY')
+            r = self.client.post('/edit/sin-recorrido/', {'desde': '21-10-2026', 'motivo': 'Ruta <cortada>'})
+            self.assertRedirects(r, '/edit/dias/')
+            html = self.client.get('/vivo/inicio/')
+            self.assertContains(html, 'NO HAY RECORRIDOS HOY')
+            self.assertContains(html, 'Ruta &lt;cortada&gt;')
+            self.assertContains(html, 'Hoy es miércoles')  # no se trata como feriado
+            self.assertContains(html, 'data-dia="mañana"')
+            self.assertNotContains(html, 'data-dia="hoy"')
+            dia = self.SinRecorrido.objects.get()
+            self.assertEqual(dia.hasta, dia.desde)
+            self.client.post('/edit/sin-recorrido/', {'accion': 'eliminar', 'dia': dia.pk})
+            html = self.client.get('/vivo/inicio/')
+            self.assertNotContains(html, 'NO HAY RECORRIDOS HOY')
+            self.assertContains(html, 'data-dia="hoy"')
+
+    def test_sin_recorrido_motivo_opcional_y_rango(self):
+        self.crear(9, 0)
+        self.client.force_login(self.staff)
+        self.client.post('/edit/sin-recorrido/', {'desde': '21-10-2026', 'hasta': '22-10-2026'})
+        for dia, hay_cartel in ((20, False), (21, True), (22, True), (23, False)):
+            with mock.patch('django.utils.timezone.now', return_value=self.hora_local(2026, 10, dia, 10, 0)):
+                html = self.client.get('/').content.decode()
+            self.assertEqual('NO HAY RECORRIDOS HOY' in html, hay_cartel, dia)
+            self.assertNotIn('no-service-banner__motivo', html)
+            self.assertEqual('Mañana no hay recorrido.' in html, dia == 20)
+            self.assertEqual('Sin recorrido hoy.' in html, hay_cartel)
+            self.assertEqual('data-dia="mañana"' in html, dia == 22)
+
+    def test_dias_junta_feriados_y_sin_recorrido(self):
+        self.client.force_login(self.staff)
+        self.Feriado.objects.create(fecha='2026-10-20', nombre='Feriado pasado')
+        self.Feriado.objects.create(fecha='2026-10-25', nombre='Feriado futuro')
+        self.SinRecorrido.objects.create(desde='2026-10-20', hasta='2026-10-22', motivo='Nevazon')
+        with mock.patch('django.utils.timezone.now', return_value=self.hora_local(2026, 10, 21, 10, 0)):
+            r = self.client.get('/edit/dias/')
+        self.assertEqual([d['nota'] for d in r.context['proximos']], ['Nevazon', 'Feriado, horario de domingo'])
+        self.assertEqual([d['titulo'] for d in r.context['pasados']], ['Feriado pasado'])
+        self.assertContains(r, 'Hoy no hay recorrido')
+        for url in ('/edit/feriados/', '/edit/sin-recorrido/'):  # enlaces guardados de antes
+            self.assertRedirects(self.client.get(url), '/edit/dias/')
+
+    def test_sin_recorrido_valida_fechas(self):
+        self.client.force_login(self.staff)
+        r = self.client.post('/edit/sin-recorrido/', {'desde': '22-10-2026', 'hasta': '21-10-2026'})
+        self.assertContains(r, 'La fecha final no puede ser anterior')
+        r = self.client.post('/edit/sin-recorrido/', {'desde': '22-10-2026', 'hasta': '31-02-2026'})
+        self.assertContains(r, 'DD-MM-AAAA')
+        self.assertFalse(self.SinRecorrido.objects.exists())
 
     def datos_aviso(self, **extra):
         datos = {

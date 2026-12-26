@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.shortcuts import redirect
 from django.urls import reverse
 
-from .models import Aviso, Feriado, Horario, HorarioOficina, Oficina, Ruta
+from .models import Aviso, Feriado, Horario, HorarioOficina, Oficina, Ruta, SinRecorrido
 
 
 class UsernamePasswordChangeForm(AdminPasswordChangeForm):
@@ -97,6 +97,12 @@ class FeriadoAdmin(admin.ModelAdmin):
     list_display = ("fecha", "nombre", "sin_servicio")
     list_filter = ("sin_servicio",)
     ordering = ("fecha",)
+
+
+@admin.register(SinRecorrido)
+class SinRecorridoAdmin(admin.ModelAdmin):
+    list_display = ("desde", "hasta", "motivo")
+    ordering = ("desde",)
 
 
 @admin.register(Aviso)

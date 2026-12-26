@@ -1,0 +1,19 @@
+{% if dias %}
+<ul class="list">
+  {% for d in dias %}
+  <li class="list__item">
+    <span class="list__icono{% if d.sin %} list__icono--sin{% endif %}"><svg class="ico"><use href="#i-{% if d.sin %}sin{% else %}dia{% endif %}"/></svg></span>
+    <div class="list__main">
+      <strong>{{ d.titulo }}</strong>
+      <span>{{ d.fechas }}{% if d.nota %} · {{ d.nota }}{% endif %}</span>
+    </div>
+    <form method="post" action="{{ d.url }}" data-confirmar="¿Eliminar «{{ d.titulo }}» ({{ d.fechas }})?">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="eliminar">
+      <input type="hidden" name="{{ d.campo }}" value="{{ d.pk }}">
+      <button class="icon-btn icon-btn--danger" type="submit" aria-label="Eliminar {{ d.titulo }}, {{ d.fechas }}"><svg class="ico"><use href="#i-borrar"/></svg></button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<p class="vacio">No hay días cargados.</p>{% endif %}

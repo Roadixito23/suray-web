@@ -99,6 +99,25 @@ class Feriado(models.Model):
         return f"{self.fecha} - {self.nombre}"
 
 
+class SinRecorrido(models.Model):
+    """Dias sin buses por una causa distinta de un feriado (clima, ruta cortada, etc.)."""
+
+    desde = models.DateField()
+    hasta = models.DateField(help_text="Último día sin recorrido (incluido).")
+    motivo = models.CharField(max_length=200, blank=True, help_text="Causa o mensaje opcional para los visitantes.")
+
+    class Meta:
+        verbose_name = "Día sin recorrido"
+        verbose_name_plural = "Días sin recorrido"
+        ordering = ["desde", "pk"]
+
+    def __str__(self):
+        fechas = f"{self.desde:%d-%m-%Y}"
+        if self.hasta != self.desde:
+            fechas += f" al {self.hasta:%d-%m-%Y}"
+        return fechas
+
+
 class Aviso(models.Model):
     class Tipo(models.TextChoices):
         SUSPENSION = "suspension", "Suspensión de recorrido"

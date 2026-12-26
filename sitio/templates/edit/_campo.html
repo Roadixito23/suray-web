@@ -1,0 +1,5 @@
+<label class="field{% if clase %} {{ clase }}{% endif %}">
+  <span>{{ campo.label }}</span>
+  {{ campo }}
+  {% for e in campo.errors %}<p class="error">{{ e }}</p>{% endfor %}
+</label>

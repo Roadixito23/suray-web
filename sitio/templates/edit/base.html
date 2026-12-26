@@ -2,38 +2,42 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#001959">
 <title>{% block title %}Panel{% endblock %} | Buses Suray</title>
 <link rel="stylesheet" href="{% static 'css/variables.css' %}?v={{ site_version }}">
 <link rel="stylesheet" href="{% static 'css/edit.css' %}?v={{ site_version }}">
 {% block extra_css %}{% endblock %}
 </head>
-<body data-sec="{{ request.resolver_match.url_name }}">
-<header class="bar">
-  <div class="bar__inner">
-    <span class="bar__title">Panel de administración</span>
-    {% if user.is_authenticated %}
-    <nav class="bar__nav" aria-label="Cuenta">
-      <a href="{% url 'sitio:inicio' %}">Ver sitio</a>
-      <span class="bar__user">{{ user.get_username }}</span>
+<body{% if user.is_authenticated %} class="con-nav"{% endif %}>
+{% include "edit/_iconos.html" %}
+<header class="appbar">
+  <img class="appbar__logo" src="{% static 'img/logo-240.webp' %}" alt="Buses Suray" height="36">
+  <span class="appbar__title">Panel</span>
+  {% if user.is_authenticated %}
+  <a class="appbar__link" href="{% url 'sitio:inicio' %}" target="_blank" rel="noopener"><svg class="ico"><use href="#i-abrir"/></svg>Ver sitio</a>
+  <details class="menu">
+    <summary aria-label="Cuenta de {{ user.get_username }}"><svg class="ico"><use href="#i-persona"/></svg></summary>
+    <div class="menu__lista">
+      <span class="menu__usuario">{{ user.get_username }}</span>
+      <a href="{% url 'sitio:edit_cuenta' %}">Mi cuenta</a>
       <form method="post" action="{% url 'sitio:edit_logout' %}">
         {% csrf_token %}
-        <button class="btn btn--small" type="submit">Cerrar sesión</button>
+        <button type="submit">Cerrar sesión</button>
       </form>
-    </nav>
-    {% endif %}
-  </div>
+    </div>
+  </details>
+  {% endif %}
 </header>
 
 {% if user.is_authenticated %}
-<nav class="sections" aria-label="Secciones">
+<nav class="nav" aria-label="Secciones">
   {% with n=request.resolver_match.url_name %}
-  <a href="{% url 'sitio:edit_horarios' 'lv' %}" {% if n == 'edit_horarios' %}class="is-active" aria-current="page"{% endif %}>Horarios de salida</a>
-  <a href="{% url 'sitio:edit_oficinas' %}" {% if n == 'edit_oficinas' or n == 'edit_oficina' %}class="is-active" aria-current="page"{% endif %}>Oficinas</a>
-  <a href="{% url 'sitio:edit_feriados' %}" {% if n == 'edit_feriados' %}class="is-active" aria-current="page"{% endif %}>Feriados</a>
-  <a href="{% url 'sitio:edit_avisos' %}" {% if n == 'edit_avisos' or n == 'edit_aviso' %}class="is-active" aria-current="page"{% endif %}>Avisos</a>
-  <a href="{% url 'sitio:edit_cuenta' %}" {% if n == 'edit_cuenta' %}class="is-active" aria-current="page"{% endif %}>Mi cuenta</a>
+  <a href="{% url 'sitio:edit_horarios' 'lv' %}" {% if n == 'edit_horarios' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-reloj"/></svg>Horarios</a>
+  <a href="{% url 'sitio:edit_dias' %}" {% if n == 'edit_dias' or n == 'edit_feriados' or n == 'edit_sin_recorrido' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-dia"/></svg>Días</a>
+  <a href="{% url 'sitio:edit_avisos' %}" {% if n == 'edit_avisos' or n == 'edit_aviso' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-aviso"/></svg>Avisos</a>
+  <a href="{% url 'sitio:edit_oficinas' %}" {% if n == 'edit_oficinas' or n == 'edit_oficina' %}aria-current="page"{% endif %}><svg class="ico"><use href="#i-oficina"/></svg>Oficinas</a>
   {% endwith %}
 </nav>
 {% endif %}
@@ -48,7 +52,16 @@
   {% endif %}
   {% block content %}{% endblock %}
 </main>
+
+<dialog class="dialogo dialogo--chico" id="dlg-confirmar" aria-labelledby="dlg-confirmar-texto">
+  <p id="dlg-confirmar-texto"></p>
+  <div class="dialogo__acciones">
+    <button class="btn btn--text" type="button" data-cerrar>Cancelar</button>
+    <button class="btn btn--danger" type="button" data-aceptar>Eliminar</button>
+  </div>
+</dialog>
 <script src="{% static 'js/fecha-chile.js' %}?v={{ site_version }}"></script>
+<script src="{% static 'js/panel.js' %}?v={{ site_version }}"></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

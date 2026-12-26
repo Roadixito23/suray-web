@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET
 from . import vivo
 from .context_processors import es_dominio_publico
 from .clima import clima_actual
-from .models import Aviso, Feriado, Horario, Oficina, Ruta
+from .models import Aviso, Feriado, Horario, Oficina, Ruta, SinRecorrido
 
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
@@ -31,6 +31,12 @@ def _tipo_dia_para(fecha, es_feriado):
     return Horario.TipoDia.LUNES_VIERNES
 
 
+def _sin_recorrido(fecha):
+    """Suspension cargada a mano para esa fecha; si hay varias, prefiere una que tenga motivo."""
+    dias = list(SinRecorrido.objects.filter(desde__lte=fecha, hasta__gte=fecha))
+    return next((d for d in dias if d.motivo), dias[0] if dias else None)
+
+
 def _contexto_inicio():
     hoy = timezone.localdate()
     ahora = timezone.localtime().time()
@@ -38,6 +44,11 @@ def _contexto_inicio():
 
     feriado_hoy = Feriado.objects.filter(fecha=hoy).first()
     feriado_manana = Feriado.objects.filter(fecha=manana).first()
+
+    suspension_hoy = _sin_recorrido(hoy)
+    suspension_manana = _sin_recorrido(manana)
+    sin_hoy = bool(suspension_hoy or (feriado_hoy and feriado_hoy.sin_servicio))
+    sin_manana = bool(suspension_manana or (feriado_manana and feriado_manana.sin_servicio))
 
     tipo_hoy = _tipo_dia_para(hoy, feriado_hoy is not None)
     tipo_manana = _tipo_dia_para(manana, feriado_manana is not None)
@@ -47,12 +58,12 @@ def _contexto_inicio():
     for origen in Ruta.objects.order_by("id").values_list("origen", flat=True).distinct():
         # Hasta 3 salidas: primero las que quedan hoy, luego las de manana.
         proximas = []
-        if not (feriado_hoy and feriado_hoy.sin_servicio):
+        if not sin_hoy:
             horas = Horario.objects.filter(
                 ruta__origen=origen, tipo_dia=tipo_hoy, hora_salida__gte=ahora
             ).order_by("hora_salida")[:3]
             proximas += [("hoy", h.hora_salida) for h in horas]
-        if len(proximas) < 3 and not (feriado_manana and feriado_manana.sin_servicio):
+        if len(proximas) < 3 and not sin_manana:
             horas = Horario.objects.filter(
                 ruta__origen=origen, tipo_dia=tipo_manana
             ).order_by("hora_salida")[: 3 - len(proximas)]
@@ -69,8 +80,12 @@ def _contexto_inicio():
                     for d, h in proximas[1:]
                 ],
             })
-        elif feriado_hoy and feriado_hoy.sin_servicio:
+        elif suspension_hoy:
+            salidas.append({"origen": origen, "aviso": "Sin recorrido hoy."})
+        elif sin_hoy:
             salidas.append({"origen": origen, "aviso": "Sin recorrido hoy por feriado."})
+        elif suspension_manana:
+            salidas.append({"origen": origen, "aviso": "Mañana no hay recorrido."})
         else:
             salidas.append({"origen": origen, "aviso": "Sin salidas próximas."})
         salidas[-1]["clima"] = clima.get(origen)
@@ -93,7 +108,8 @@ def _contexto_inicio():
 
     return {
         "hoy_label": hoy_label, "salidas": salidas,
-        "sin_recorridos_hoy": bool(feriado_hoy and feriado_hoy.sin_servicio),
+        "sin_recorridos_hoy": sin_hoy,
+        "motivo_sin_recorridos": suspension_hoy.motivo if suspension_hoy else "",
         "avisos_arriba": zonas["arriba"], "avisos_medio": zonas["medio"], "avisos_boton": zonas["boton"],
     }
 

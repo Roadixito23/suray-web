@@ -3,7 +3,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm
 from django.forms import inlineformset_factory
 
-from .models import Aviso, Feriado, HorarioOficina, Oficina
+from .models import Aviso, Feriado, HorarioOficina, Oficina, SinRecorrido
 
 
 class EditAuthenticationForm(AuthenticationForm):
@@ -65,13 +65,43 @@ class FeriadoForm(forms.ModelForm):
         _formato_chile(self, "fecha")
 
 
+class SinRecorridoForm(forms.ModelForm):
+    class Meta:
+        model = SinRecorrido
+        fields = ("desde", "hasta", "motivo")
+        labels = {
+            "desde": "Desde",
+            "hasta": "Hasta (opcional; vacío = solo ese día)",
+            "motivo": "Causa o mensaje (opcional)",
+        }
+        widgets = {
+            "desde": _fecha_chile(),
+            "hasta": _fecha_chile(),
+            "motivo": forms.TextInput(attrs={"placeholder": "Ej.: Ruta cortada por nevazón", "autocomplete": "off"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["hasta"].required = False
+        _formato_chile(self, "desde", "hasta")
+
+    def clean(self):
+        datos = super().clean()
+        desde, hasta = datos.get("desde"), datos.get("hasta")
+        if desde and not hasta and "hasta" not in self.errors:
+            datos["hasta"] = desde
+        elif desde and hasta and hasta < desde:
+            self.add_error("hasta", "La fecha final no puede ser anterior a la inicial.")
+        return datos
+
+
 class _ColorInput(forms.TextInput):
     input_type = "color"
 
 
 class AvisoForm(forms.ModelForm):
     colores_propios = forms.BooleanField(
-        required=False, label="Usar colores propios (si no, se usan los del tipo de aviso)",
+        required=False, label="Usar colores propios",
     )
 
     field_order = [
