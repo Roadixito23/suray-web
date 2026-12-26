@@ -10,11 +10,7 @@
   <form method="post">
     {% csrf_token %}
     {% for campo in form %}
-    <label class="field">
-      <span>{{ campo.label }}</span>
-      {{ campo }}
-      {% for e in campo.errors %}<p class="error">{{ e }}</p>{% endfor %}
-    </label>
+    {% include "edit/_campo.html" %}
     {% endfor %}
     <button class="btn btn--brand" type="submit">Guardar cambios</button>
   </form>

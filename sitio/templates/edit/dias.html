@@ -1,0 +1,60 @@
+{% extends "edit/base.html" %}
+
+{% block title %}Días especiales{% endblock %}
+
+{% block content %}
+<h1>Días especiales</h1>
+
+<section class="estado estado--{% if hoy_sin %}sin{% else %}ok{% endif %}">
+  <svg class="ico"><use href="#i-{% if hoy_sin %}sin{% else %}bus{% endif %}"/></svg>
+  <div>
+    <strong>{% if hoy_sin %}Hoy no hay recorrido{% else %}Hoy no hay suspensiones{% endif %}</strong>
+    <span>{{ hoy_detalle }}</span>
+  </div>
+</section>
+
+<div class="acciones">
+  <button class="btn btn--brand" type="button" data-abrir="dlg-sin"><svg class="ico"><use href="#i-sin"/></svg>Avisar sin recorrido</button>
+  <button class="btn btn--tonal" type="button" data-abrir="dlg-feriado"><svg class="ico"><use href="#i-mas"/></svg>Agregar feriado</button>
+</div>
+
+<section class="card">
+  <h2>Hoy y próximos</h2>
+  {% include "edit/_dias_lista.html" with dias=proximos %}
+</section>
+
+{% if pasados %}
+<details class="card">
+  <summary>Anteriores ({{ pasados|length }})<svg class="ico"><use href="#i-bajar"/></svg></summary>
+  {% include "edit/_dias_lista.html" with dias=pasados %}
+</details>
+{% endif %}
+
+<dialog class="dialogo" id="dlg-sin" aria-labelledby="dlg-sin-t"{% if abrir == 'sin' %} data-abierto{% endif %}>
+  <form method="post" action="{% url 'sitio:edit_sin_recorrido' %}">
+    {% csrf_token %}
+    <h2 id="dlg-sin-t">Avisar sin recorrido</h2>
+    <p class="hint">La portada mostrará «NO HAY RECORRIDOS HOY» en esas fechas.</p>
+    {% for campo in form_sin %}{% include "edit/_campo.html" %}{% endfor %}
+    <div class="dialogo__acciones">
+      <button class="btn btn--text" type="button" data-cerrar>Cancelar</button>
+      <button class="btn btn--brand" type="submit">Publicar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="dlg-feriado" aria-labelledby="dlg-feriado-t"{% if abrir == 'feriado' %} data-abierto{% endif %}>
+  <form method="post" action="{% url 'sitio:edit_feriados' %}">
+    {% csrf_token %}
+    <h2 id="dlg-feriado-t">Agregar feriado</h2>
+    <p class="hint">En un feriado se usa el horario de domingo.</p>
+    {% include "edit/_campo.html" with campo=form_feriado.fecha %}
+    {% include "edit/_campo.html" with campo=form_feriado.nombre %}
+    {% include "edit/_switch.html" with campo=form_feriado.sin_servicio %}
+    <div class="dialogo__acciones">
+      <button class="btn btn--text" type="button" data-cerrar>Cancelar</button>
+      <button class="btn btn--brand" type="submit">Agregar</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

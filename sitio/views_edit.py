@@ -222,65 +222,86 @@ def edit_oficinas(request, pk=None):
     return render(request, "edit/oficinas.html", {"tarjetas": tarjetas})
 
 
+def _render_dias(request, form_feriado=None, form_sin=None):
+    """Feriados y dias sin recorrido en una sola lista. Un formulario con errores reabre su ventana."""
+    hoy = timezone.localdate()
+    dias = [{
+        "titulo": f.nombre, "fechas": f"{f.fecha:%d-%m-%Y}", "desde": f.fecha, "hasta": f.fecha,
+        "nota": "Feriado sin recorrido" if f.sin_servicio else "Feriado, horario de domingo",
+        "sin": f.sin_servicio, "campo": "feriado", "pk": f.pk, "url": reverse("sitio:edit_feriados"),
+    } for f in Feriado.objects.all()]
+    dias += [{
+        "titulo": "Sin recorrido", "fechas": str(d), "desde": d.desde, "hasta": d.hasta, "nota": d.motivo,
+        "sin": True, "campo": "dia", "pk": d.pk, "url": reverse("sitio:edit_sin_recorrido"),
+    } for d in SinRecorrido.objects.all()]
+    dias.sort(key=lambda d: d["desde"])
+    de_hoy = [d for d in dias if d["desde"] <= hoy <= d["hasta"]]
+    detalle = " · ".join(f"{d['titulo']}: {d['nota']}" if d["nota"] else d["titulo"] for d in de_hoy)
+    return render(request, "edit/dias.html", {
+        "proximos": [d for d in dias if d["hasta"] >= hoy],
+        "pasados": [d for d in reversed(dias) if d["hasta"] < hoy],
+        "hoy_sin": any(d["sin"] for d in de_hoy),
+        "hoy_detalle": detalle or "La portada muestra las salidas normales.",
+        "form_feriado": form_feriado or FeriadoForm(),
+        "form_sin": form_sin or SinRecorridoForm(initial={"desde": hoy}),
+        "abrir": "feriado" if form_feriado else "sin" if form_sin else "",
+    })
+
+
+@no_indexable
+@solo_staff
+@require_http_methods(["GET"])
+def edit_dias(request):
+    return _render_dias(request)
+
+
 @no_indexable
 @solo_staff
 @require_http_methods(["GET", "POST"])
 def edit_feriados(request):
-    form = FeriadoForm()
-    if request.method == "POST":
-        if request.POST.get("accion") == "eliminar":
-            feriado = get_object_or_404(Feriado, pk=request.POST.get("feriado"))
-            feriado.delete()
-            vivo.invalidar()
-            messages.success(request, _aviso_publicado(f"Feriado eliminado: {feriado.nombre}."))
-            return redirect("sitio:edit_feriados")
-        form = FeriadoForm(request.POST)
-        if form.is_valid():
-            form.save()
-            vivo.invalidar()
-            messages.success(request, _aviso_publicado("Feriado agregado."))
-            return redirect("sitio:edit_feriados")
-        messages.error(request, "Revisa los campos marcados. No se guardó nada.")
-    hoy = timezone.localdate()
-    return render(request, "edit/feriados.html", {
-        "form": form,
-        "proximos": Feriado.objects.filter(fecha__gte=hoy).order_by("fecha"),
-        "pasados": Feriado.objects.filter(fecha__lt=hoy).order_by("-fecha"),
-    })
+    if request.method == "GET":
+        return redirect("sitio:edit_dias")
+    if request.POST.get("accion") == "eliminar":
+        feriado = get_object_or_404(Feriado, pk=request.POST.get("feriado"))
+        feriado.delete()
+        vivo.invalidar()
+        messages.success(request, _aviso_publicado(f"Feriado eliminado: {feriado.nombre}."))
+        return redirect("sitio:edit_dias")
+    form = FeriadoForm(request.POST)
+    if form.is_valid():
+        form.save()
+        vivo.invalidar()
+        messages.success(request, _aviso_publicado("Feriado agregado."))
+        return redirect("sitio:edit_dias")
+    return _render_dias(request, form_feriado=form)
 
 
 @no_indexable
 @solo_staff
 @require_http_methods(["GET", "POST"])
 def edit_sin_recorrido(request):
-    hoy = timezone.localdate()
-    form = SinRecorridoForm(initial={"desde": hoy})
-    if request.method == "POST":
-        if request.POST.get("accion") == "eliminar":
-            dia = get_object_or_404(SinRecorrido, pk=request.POST.get("dia"))
-            dia.delete()
-            vivo.invalidar()
-            messages.success(request, f"Aviso de sin recorrido eliminado: {dia}.")
-            return redirect("sitio:edit_sin_recorrido")
-        form = SinRecorridoForm(request.POST)
-        if form.is_valid():
-            dia = form.save()
-            vivo.invalidar()
-            if dia.desde <= hoy <= dia.hasta:
-                cuando = "Los visitantes lo ven en unos 15 s"
-            else:
-                cuando = "El cartel aparece solo en esas fechas"
-            messages.success(request, format_html(
-                'Sin recorrido guardado: {}. {}: ver <a href="{}" target="_blank" rel="noopener">Inicio</a>.',
-                dia, cuando, reverse("sitio:inicio"),
-            ))
-            return redirect("sitio:edit_sin_recorrido")
-        messages.error(request, "Revisa los campos marcados. No se guardó nada.")
-    return render(request, "edit/sin_recorrido.html", {
-        "form": form,
-        "vigentes": SinRecorrido.objects.filter(hasta__gte=hoy),
-        "pasados": SinRecorrido.objects.filter(hasta__lt=hoy).order_by("-desde"),
-    })
+    if request.method == "GET":
+        return redirect("sitio:edit_dias")
+    if request.POST.get("accion") == "eliminar":
+        dia = get_object_or_404(SinRecorrido, pk=request.POST.get("dia"))
+        dia.delete()
+        vivo.invalidar()
+        messages.success(request, f"Aviso de sin recorrido eliminado: {dia}.")
+        return redirect("sitio:edit_dias")
+    form = SinRecorridoForm(request.POST)
+    if form.is_valid():
+        dia = form.save()
+        vivo.invalidar()
+        if dia.desde <= timezone.localdate() <= dia.hasta:
+            cuando = "Los visitantes lo ven en unos 15 s"
+        else:
+            cuando = "El cartel aparece solo en esas fechas"
+        messages.success(request, format_html(
+            'Sin recorrido guardado: {}. {}: ver <a href="{}" target="_blank" rel="noopener">Inicio</a>.',
+            dia, cuando, reverse("sitio:inicio"),
+        ))
+        return redirect("sitio:edit_dias")
+    return _render_dias(request, form_sin=form)
 
 
 @no_indexable

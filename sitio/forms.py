@@ -101,7 +101,7 @@ class _ColorInput(forms.TextInput):
 
 class AvisoForm(forms.ModelForm):
     colores_propios = forms.BooleanField(
-        required=False, label="Usar colores propios (si no, se usan los del tipo de aviso)",
+        required=False, label="Usar colores propios",
     )
 
     field_order = [

@@ -8,50 +8,61 @@
 {% endblock %}
 
 {% block content %}
-<aside class="preview-bar" aria-label="Vista previa del aviso">
-  <div class="preview-bar__head">
-    <strong>Vista previa</strong>
-    <span>Así se verá en Inicio; se actualiza mientras escribes.</span>
-  </div>
-  <div id="aviso-preview" class="notices"></div>
-</aside>
-
 <h1>Avisos</h1>
-<p class="hint">Aparecen arriba en Inicio mientras estén publicados y dentro de las fechas. Úsalos para suspensiones de recorridos u ofertas.</p>
+
+<div class="acciones">
+  {% if editando %}<a class="btn btn--brand" href="{% url 'sitio:edit_avisos' %}">Volver a la lista</a>
+  {% else %}<button class="btn btn--brand" type="button" data-abrir="dlg-aviso"><svg class="ico"><use href="#i-mas"/></svg>Nuevo aviso</button>{% endif %}
+</div>
 
 <section class="card">
-  <h2>{% if editando %}Editar aviso{% else %}Nuevo aviso{% endif %}</h2>
-  <form method="post" class="aviso-form" id="aviso-form">
-    {% csrf_token %}
-    {% for campo in form %}
-    {% if campo.name == 'activo' or campo.name == 'colores_propios' %}
-    <label class="check field--wide">{{ campo }}<span>{{ campo.label }}</span></label>
-    {% else %}
-    <label class="field{% if campo.name == 'titulo' or campo.name == 'mensaje' or campo.name == 'imagen_url' %} field--wide{% elif campo.name == 'estilo_color' or campo.name == 'color_principal' or campo.name == 'color_secundario' %} field--third{% endif %}">
-      <span>{{ campo.label }}</span>
-      {{ campo }}
-      {% for e in campo.errors %}<p class="error">{{ e }}</p>{% endfor %}
-    </label>
-    {% endif %}
-    {% endfor %}
-    <div class="field--wide aviso-form__actions">
-    <button class="btn btn--brand" type="submit">{% if editando %}Guardar cambios{% else %}+ Publicar aviso{% endif %}</button>
-    {% if editando %}<a class="btn" href="{% url 'sitio:edit_avisos' %}">Cancelar</a>{% endif %}
-    </div>
-  </form>
-</section>
-
-<section class="card">
-  <h2>Vigentes</h2>
+  <h2>Publicados ahora</h2>
   {% include "edit/_avisos_lista.html" with avisos=vigentes vacio="No hay avisos publicados ahora." %}
 </section>
 
 {% if otros %}
 <details class="card">
-  <summary>Inactivos o fuera de fecha ({{ otros|length }})</summary>
+  <summary>Inactivos o fuera de fecha ({{ otros|length }})<svg class="ico"><use href="#i-bajar"/></svg></summary>
   {% include "edit/_avisos_lista.html" with avisos=otros vacio="" %}
 </details>
 {% endif %}
+
+<dialog class="dialogo dialogo--ancho" id="dlg-aviso" aria-labelledby="dlg-aviso-t"{% if editando %} data-volver="{% url 'sitio:edit_avisos' %}"{% endif %}{% if editando or form.errors %} data-abierto{% endif %}>
+  <form method="post" class="aviso-form" id="aviso-form">
+    {% csrf_token %}
+    <h2 id="dlg-aviso-t">{% if editando %}Editar aviso{% else %}Nuevo aviso{% endif %}</h2>
+    <aside class="preview-bar" aria-label="Vista previa del aviso">
+      <span>Así se verá en Inicio</span>
+      <div id="aviso-preview" class="notices"></div>
+    </aside>
+    {% include "edit/_campo.html" with campo=form.tipo %}
+    {% include "edit/_campo.html" with campo=form.titulo %}
+    {% include "edit/_campo.html" with campo=form.mensaje clase="field--wide" %}
+    {% include "edit/_campo.html" with campo=form.desde %}
+    {% include "edit/_campo.html" with campo=form.hasta %}
+    {% include "edit/_switch.html" with campo=form.activo %}
+
+    <details class="apariencia"{% if form.imagen_url.errors or form.posicion.errors or form.formato.errors or form.direccion.errors or form.velocidad.errors or form.estilo_color.errors or form.color_principal.errors or form.color_secundario.errors %} open{% endif %}>
+      <summary>Imagen, ubicación y colores<svg class="ico"><use href="#i-bajar"/></svg></summary>
+      <div class="aviso-form">
+        {% include "edit/_campo.html" with campo=form.imagen_url clase="field--wide" %}
+        {% include "edit/_campo.html" with campo=form.posicion %}
+        {% include "edit/_campo.html" with campo=form.formato %}
+        {% include "edit/_campo.html" with campo=form.direccion %}
+        {% include "edit/_campo.html" with campo=form.velocidad %}
+        {% include "edit/_switch.html" with campo=form.colores_propios %}
+        {% include "edit/_campo.html" with campo=form.estilo_color clase="field--wide" %}
+        {% include "edit/_campo.html" with campo=form.color_principal %}
+        {% include "edit/_campo.html" with campo=form.color_secundario %}
+      </div>
+    </details>
+
+    <div class="dialogo__acciones">
+      <button class="btn btn--text" type="button" data-cerrar>Cancelar</button>
+      <button class="btn btn--brand" type="submit">{% if editando %}Guardar cambios{% else %}Publicar{% endif %}</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}
 
 {% block extra_js %}

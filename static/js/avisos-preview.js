@@ -95,6 +95,14 @@
     destino.appendChild(art);
   }
 
+  // Los selectores de color solo se muestran si se eligen colores propios.
+  function opcionesColor() {
+    var propios = form.elements.colores_propios.checked;
+    ['estilo_color', 'color_principal', 'color_secundario'].forEach(function (n) {
+      form.elements[n].closest('label').hidden = !propios;
+    });
+  }
+
   // Direccion y velocidad solo aplican al carrusel: se muestran cuando ese formato esta elegido.
   function opcionesCarrusel() {
     var activo = valor('formato') === 'carrusel';
@@ -105,7 +113,8 @@
   }
 
   form.addEventListener('input', pintar);
-  form.addEventListener('change', function () { opcionesCarrusel(); pintar(); });
+  form.addEventListener('change', function () { opcionesCarrusel(); opcionesColor(); pintar(); });
   opcionesCarrusel();
+  opcionesColor();
   pintar();
 })();

@@ -20,6 +20,7 @@ urlpatterns = [
     path("edit/horarios/<str:tipo>/", views_edit.edit_horarios, name="edit_horarios"),
     path("edit/oficinas/", views_edit.edit_oficinas, name="edit_oficinas"),
     path("edit/oficinas/<int:pk>/", views_edit.edit_oficinas, name="edit_oficina"),
+    path("edit/dias/", views_edit.edit_dias, name="edit_dias"),
     path("edit/feriados/", views_edit.edit_feriados, name="edit_feriados"),
     path("edit/sin-recorrido/", views_edit.edit_sin_recorrido, name="edit_sin_recorrido"),
     path("edit/avisos/", views_edit.edit_avisos, name="edit_avisos"),

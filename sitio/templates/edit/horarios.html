@@ -4,11 +4,11 @@
 {% block title %}Horarios{% endblock %}
 
 {% block content %}
-<h1>Horarios</h1>
+<h1>Horarios de salida</h1>
 
-<nav class="tabs" aria-label="Tipo de día">
+<nav class="segmentos" aria-label="Tipo de día">
   {% for slug, etiqueta in tabs %}
-  <a href="{% url 'sitio:edit_horarios' slug %}" {% if slug == tipo %}class="is-active" aria-current="page"{% endif %}>{{ etiqueta }}</a>
+  <a href="{% url 'sitio:edit_horarios' slug %}" {% if slug == tipo %}aria-current="page"{% endif %}>{{ etiqueta }}</a>
   {% endfor %}
 </nav>
 
@@ -18,7 +18,11 @@
   <div class="cities">
     {% for bloque in bloques %}
     <section class="city">
-      <h2>Salidas desde {{ bloque.ruta.origen }}</h2>
+      <header class="city__head">
+        <svg class="ico"><use href="#i-bus"/></svg>
+        <h2>Salidas desde {{ bloque.ruta.origen }}</h2>
+        <button class="icon-btn" type="button" data-add aria-label="Agregar hora desde {{ bloque.ruta.origen }}"><svg class="ico"><use href="#i-mas"/></svg></button>
+      </header>
       <ul class="rows" data-rows>
         {% for fila in bloque.filas %}
         <li class="row">
@@ -26,7 +30,7 @@
                  inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]"
                  aria-label="Hora de salida desde {{ bloque.ruta.origen }}"
                  {% if fila.error %}aria-invalid="true"{% endif %}>
-          <button class="btn btn--small btn--danger" type="button" data-remove>Quitar</button>
+          <button class="icon-btn" type="button" data-remove aria-label="Quitar hora"><svg class="ico"><use href="#i-cerrar"/></svg></button>
           {% if fila.error %}<p class="error">{{ fila.error }}</p>{% endif %}
         </li>
         {% endfor %}
@@ -34,21 +38,19 @@
           <input type="text" name="horas_{{ bloque.ruta.id }}" value=""
                  inputmode="numeric" maxlength="5" placeholder="HH:MM" pattern="[0-2][0-9]:[0-5][0-9]"
                  aria-label="Nueva hora de salida desde {{ bloque.ruta.origen }}">
-          <button class="btn btn--small btn--danger" type="button" data-remove>Quitar</button>
+          <button class="icon-btn" type="button" data-remove aria-label="Quitar hora"><svg class="ico"><use href="#i-cerrar"/></svg></button>
         </li>
       </ul>
-      <button class="btn btn--add" type="button" data-add>+ Agregar hora</button>
     </section>
     {% endfor %}
   </div>
 
-  <label class="check">
-    <input type="checkbox" name="especial" {% if especial %}checked{% endif %}>
-    <span>Marcar como horario especial</span>
-  </label>
-
   <div class="actions">
-    <button class="btn btn--brand" type="submit">Guardar horarios</button>
+    <label class="switch">
+      <input type="checkbox" name="especial" {% if especial %}checked{% endif %}>
+      <span>Horario especial</span>
+    </label>
+    <button class="btn btn--brand" type="submit">Guardar</button>
   </div>
 </form>
 {% endblock %}
@@ -56,21 +58,25 @@
 {% block extra_js %}
 <script src="{% static 'js/formato-hora.js' %}?v={{ site_version }}"></script>
 <script>
-  // Agregar/quitar filas. Sin JS el formulario sigue funcionando con la fila vacia de cada ciudad.
+  // Agregar/quitar horas. Sin JS el formulario sigue funcionando con la fila vacia de cada ciudad.
   document.querySelectorAll('.city').forEach(function (city) {
     var list = city.querySelector('[data-rows]');
     city.addEventListener('click', function (e) {
-      if (e.target.matches('[data-remove]')) {
-        var row = e.target.closest('.row');
+      var quitar = e.target.closest('[data-remove]');
+      if (quitar) {
+        var row = quitar.closest('.row');
         if (list.children.length > 1) { row.remove(); } else { row.querySelector('input').value = ''; }
       }
-      if (e.target.matches('[data-add]')) {
-        var copy = list.lastElementChild.cloneNode(true);
-        copy.querySelector('input').value = '';
-        var err = copy.querySelector('.error'); if (err) err.remove();
-        copy.querySelector('input').removeAttribute('aria-invalid');
-        list.appendChild(copy);
-        copy.querySelector('input').focus();
+      if (e.target.closest('[data-add]')) {
+        var ultimo = list.lastElementChild;
+        if (ultimo.querySelector('input').value) {
+          ultimo = ultimo.cloneNode(true);
+          var err = ultimo.querySelector('.error'); if (err) err.remove();
+          ultimo.querySelector('input').removeAttribute('aria-invalid');
+          ultimo.querySelector('input').value = '';
+          list.appendChild(ultimo);
+        }
+        ultimo.querySelector('input').focus();
       }
     });
   });
