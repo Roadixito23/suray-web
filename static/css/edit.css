@@ -13,6 +13,7 @@
 body[data-sec="edit_horarios"] { --sec: #3B82F6; }
 body[data-sec="edit_oficinas"], body[data-sec="edit_oficina"] { --sec: #05B287; }
 body[data-sec="edit_feriados"] { --sec: #8B5CF6; }
+body[data-sec="edit_sin_recorrido"] { --sec: #C2410C; }
 body[data-sec="edit_avisos"], body[data-sec="edit_aviso"] { --sec: #D62246; }
 body[data-sec="edit_cuenta"] { --sec: #64748B; }
 html { font-size: 118.75%; }
@@ -140,6 +141,7 @@ button, input { font: inherit; }
 .sections a[href*="horarios"] { --s: #3B82F6; }
 .sections a[href*="oficinas"] { --s: #05B287; }
 .sections a[href*="feriados"] { --s: #8B5CF6; }
+.sections a[href*="sin-recorrido"] { --s: #FB923C; }
 .sections a[href*="avisos"] { --s: #F43F5E; }
 .sections a[href*="cuenta"] { --s: #94A3B8; }
 .sections a.is-active { border-bottom-color: var(--s); }

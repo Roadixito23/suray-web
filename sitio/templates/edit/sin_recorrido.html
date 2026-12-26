@@ -1,0 +1,35 @@
+{% extends "edit/base.html" %}
+
+{% block title %}Sin recorrido{% endblock %}
+
+{% block content %}
+<h1>Sin recorrido</h1>
+<p class="hint">Avisa en la portada que no hay buses, sin necesidad de que sea feriado. Si el servicio vuelve antes, elimina el aviso.</p>
+
+<section class="card">
+  <h2>Avisar que no hay recorrido</h2>
+  <form method="post" class="aviso-form">
+    {% csrf_token %}
+    {% for campo in form %}
+    <label class="field{% if campo.name == 'motivo' %} field--wide{% endif %}">
+      <span>{{ campo.label }}</span>
+      {{ campo }}
+      {% for e in campo.errors %}<p class="error">{{ e }}</p>{% endfor %}
+    </label>
+    {% endfor %}
+    <div class="field--wide"><button class="btn btn--brand" type="submit">Publicar aviso</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Vigentes y próximos</h2>
+  {% include "edit/_sin_recorrido_lista.html" with dias=vigentes vacio="No hay días sin recorrido cargados." %}
+</section>
+
+{% if pasados %}
+<details class="card">
+  <summary>Anteriores ({{ pasados|length }})</summary>
+  {% include "edit/_sin_recorrido_lista.html" with dias=pasados vacio="" %}
+</details>
+{% endif %}
+{% endblock %}

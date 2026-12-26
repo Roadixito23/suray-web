@@ -32,6 +32,7 @@
   <a href="{% url 'sitio:edit_horarios' 'lv' %}" {% if n == 'edit_horarios' %}class="is-active" aria-current="page"{% endif %}>Horarios de salida</a>
   <a href="{% url 'sitio:edit_oficinas' %}" {% if n == 'edit_oficinas' or n == 'edit_oficina' %}class="is-active" aria-current="page"{% endif %}>Oficinas</a>
   <a href="{% url 'sitio:edit_feriados' %}" {% if n == 'edit_feriados' %}class="is-active" aria-current="page"{% endif %}>Feriados</a>
+  <a href="{% url 'sitio:edit_sin_recorrido' %}" {% if n == 'edit_sin_recorrido' %}class="is-active" aria-current="page"{% endif %}>Sin recorrido</a>
   <a href="{% url 'sitio:edit_avisos' %}" {% if n == 'edit_avisos' or n == 'edit_aviso' %}class="is-active" aria-current="page"{% endif %}>Avisos</a>
   <a href="{% url 'sitio:edit_cuenta' %}" {% if n == 'edit_cuenta' %}class="is-active" aria-current="page"{% endif %}>Mi cuenta</a>
   {% endwith %}

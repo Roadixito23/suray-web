@@ -17,8 +17,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from . import vivo
-from .forms import CuentaForm, EditAuthenticationForm, AvisoForm, FeriadoForm, HorarioOficinaFormSet, OficinaForm
-from .models import Aviso, Feriado, Horario, Oficina, Ruta
+from .forms import CuentaForm, EditAuthenticationForm, AvisoForm, FeriadoForm, HorarioOficinaFormSet, OficinaForm, SinRecorridoForm
+from .models import Aviso, Feriado, Horario, Oficina, Ruta, SinRecorrido
 
 MAX_INTENTOS = 5
 BLOQUEO_SEGUNDOS = 15 * 60
@@ -246,6 +246,40 @@ def edit_feriados(request):
         "form": form,
         "proximos": Feriado.objects.filter(fecha__gte=hoy).order_by("fecha"),
         "pasados": Feriado.objects.filter(fecha__lt=hoy).order_by("-fecha"),
+    })
+
+
+@no_indexable
+@solo_staff
+@require_http_methods(["GET", "POST"])
+def edit_sin_recorrido(request):
+    hoy = timezone.localdate()
+    form = SinRecorridoForm(initial={"desde": hoy})
+    if request.method == "POST":
+        if request.POST.get("accion") == "eliminar":
+            dia = get_object_or_404(SinRecorrido, pk=request.POST.get("dia"))
+            dia.delete()
+            vivo.invalidar()
+            messages.success(request, f"Aviso de sin recorrido eliminado: {dia}.")
+            return redirect("sitio:edit_sin_recorrido")
+        form = SinRecorridoForm(request.POST)
+        if form.is_valid():
+            dia = form.save()
+            vivo.invalidar()
+            if dia.desde <= hoy <= dia.hasta:
+                cuando = "Los visitantes lo ven en unos 15 s"
+            else:
+                cuando = "El cartel aparece solo en esas fechas"
+            messages.success(request, format_html(
+                'Sin recorrido guardado: {}. {}: ver <a href="{}" target="_blank" rel="noopener">Inicio</a>.',
+                dia, cuando, reverse("sitio:inicio"),
+            ))
+            return redirect("sitio:edit_sin_recorrido")
+        messages.error(request, "Revisa los campos marcados. No se guardó nada.")
+    return render(request, "edit/sin_recorrido.html", {
+        "form": form,
+        "vigentes": SinRecorrido.objects.filter(hasta__gte=hoy),
+        "pasados": SinRecorrido.objects.filter(hasta__lt=hoy).order_by("-desde"),
     })
 
 
